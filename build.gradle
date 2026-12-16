@@ -1,6 +1,7 @@
 plugins {
 	id 'java'
 	id 'war'
+	id 'jacoco'
 	id 'org.springframework.boot' version '4.1.2'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
@@ -21,10 +22,46 @@ repositories {
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	providedRuntime 'org.springframework.boot:spring-boot-starter-tomcat-runtime'
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// Always produce the coverage report after the tests run.
+	finalizedBy tasks.named('jacocoTestReport')
+}
+
+// NFR-10: HTML coverage report (build/reports/jacoco/test/html/index.html).
+tasks.named('jacocoTestReport') {
+	dependsOn tasks.named('test')
+	reports {
+		html.required = true
+		xml.required = false
+		csv.required = false
+	}
+}
+
+// NFR-10 / S-09: fail the build when line coverage of application classes drops below 80%.
+tasks.named('jacocoTestCoverageVerification') {
+	dependsOn tasks.named('test')
+	violationRules {
+		rule {
+			limit {
+				counter = 'LINE'
+				value = 'COVEREDRATIO'
+				minimum = 0.80
+			}
+		}
+	}
+}
+
+// Wire the report and the coverage gate into `check`.
+tasks.named('check') {
+	dependsOn tasks.named('jacocoTestReport'), tasks.named('jacocoTestCoverageVerification')
+}
+
+tasks.named('bootWar') {
+	archiveFileName = 'file-upload.war'
 }
