@@ -37,7 +37,7 @@ import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 @RestController
 @RequestMapping("/api/files")
-public class FileController {
+public class FileController implements FileApi {
 
     private static final Logger log = LoggerFactory.getLogger(FileController.class);
 
@@ -56,6 +56,7 @@ public class FileController {
 
     /** FR-01: upload exactly one {@code file} part. */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Override
     public ResponseEntity<FileResponse> upload(MultipartHttpServletRequest request) {
         List<MultipartFile> files = fileParts(request, SINGLE_PART);
         if (files.size() != 1) {
@@ -71,6 +72,7 @@ public class FileController {
      */
     @PostMapping(path = "/batch", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
+    @Override
     public List<BatchItem> uploadBatch(MultipartHttpServletRequest request) {
         List<MultipartFile> files = fileParts(request, BATCH_PART);
         if (files.isEmpty() || files.size() > properties.maxBatchFiles()) {
@@ -90,12 +92,14 @@ public class FileController {
 
     /** FR-03: all saved files, newest first. */
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    @Override
     public List<FileSummary> list() {
         return storage.list().stream().map(FileSummary::from).toList();
     }
 
     /** FR-04: the original bytes as an attachment. */
     @GetMapping("/{id}")
+    @Override
     public ResponseEntity<InputStreamResource> download(@PathVariable String id) {
         FileMetadata metadata = storage.find(id).orElseThrow(ApiException::notFound);
         MediaType contentType = MediaType.parseMediaType(metadata.contentType());
