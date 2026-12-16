@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.example.fileupload.config.FilesProperties;
 import java.nio.file.Path;
 import java.util.List;
+import org.apache.tomcat.util.http.fileupload.impl.FileCountLimitExceededException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -39,6 +40,13 @@ class ApiExceptionHandlerTest {
         @GetMapping("/parser-size")
         void parserSize() {
             throw new MaxUploadSizeExceededException(-1);
+        }
+
+        @GetMapping("/part-count")
+        void partCount() {
+            // This is how Tomcat's maxPartCount limit reaches Spring.
+            throw new MaxUploadSizeExceededException(-1,
+                    new IllegalStateException(new FileCountLimitExceededException("attachment", 50)));
         }
 
         @GetMapping("/malformed")
@@ -92,6 +100,14 @@ class ApiExceptionHandlerTest {
                 .andExpect(content().json("""
                         {"error":"MAX_SIZE_EXCEEDED","message":"Request too large. Max 3145728 bytes.",
                          "details":{"limitBytes":3145728,"scope":"REQUEST"}}""", JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void partCountLimitIsInvalidRequestNotSizeError() throws Exception {
+        mvc.perform(get("/part-count"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().json("""
+                        {"error":"INVALID_REQUEST","message":"Too many parts in request."}""", JsonCompareMode.STRICT));
     }
 
     @Test

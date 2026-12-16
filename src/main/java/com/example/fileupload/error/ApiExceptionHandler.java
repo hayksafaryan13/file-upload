@@ -2,6 +2,7 @@ package com.example.fileupload.error;
 
 import com.example.fileupload.config.FilesProperties;
 import jakarta.servlet.http.HttpServletRequest;
+import org.apache.tomcat.util.http.fileupload.impl.FileCountLimitExceededException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -30,10 +31,25 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(e.status()).body(e.toApiError());
     }
 
-    /** The multipart parser hit a size limit (Spring reports every parser size error this way). */
+    /**
+     * The multipart parser hit a limit. Spring reports Tomcat's part-count limit (maxPartCount) the same way
+     * as its byte limits, but too many parts is a wrong request shape (400), not a size error (413).
+     */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ApiError> handleParserSizeLimit(MaxUploadSizeExceededException e) {
+    public ResponseEntity<ApiError> handleParserLimit(MaxUploadSizeExceededException e) {
+        if (isPartCountLimit(e)) {
+            return handleApiException(ApiException.invalidRequest("Too many parts in request."));
+        }
         return handleApiException(ApiException.requestTooLarge(properties.maxRequestSizeBytes()));
+    }
+
+    private static boolean isPartCountLimit(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof FileCountLimitExceededException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Any other multipart parse failure, e.g. a broken boundary. */

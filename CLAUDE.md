@@ -29,7 +29,10 @@ Spring Boot 4 is pretty new, so if something doesn't compile, check what's actua
 - IDs: `f_<epochMillis>_<6 hex chars from a random UUID>`, lowercase. Check against `^f_\d{13}_[0-9a-f]{6}$` before touching the filesystem. createdAt uses the same millis, ISO-8601 UTC.
 - Storage: the bytes plus an `<id>.json` sidecar in the upload dir, temp files in `.staging/`. Move the bytes first and the sidecar last (atomic moves). No sidecar = not committed, so don't list it. Use the Jackson that comes with Boot.
 - Create files in a way that two uploads can never overwrite each other.
-- Any multipart parser size error -> 413 MAX_SIZE_EXCEEDED with details.limitBytes = max-request-size in bytes and details.scope = "REQUEST".
+- Any multipart parser byte-size error (file or request bytes) -> 413 MAX_SIZE_EXCEEDED with details.limitBytes = max-request-size in bytes and details.scope = "REQUEST".
+- Only byte limits give 413. Too many parts (Tomcat's maxPartCount) is a wrong request shape -> 400 INVALID_REQUEST, never 413. Tomcat's part-count limit must not reject 11 small files before our own batch-count check runs (Tomcat 11 default maxPartCount is 50; README: keep maxPartCount >= files.max-batch-files + 1).
+- Request-level 413 message: "Request too large. Max <n> bytes."
+- Delete leftover .staging entries at startup.
 - Fixed message texts: "File too large. Max <n> bytes." and "Allowed types: image/png, image/jpeg, application/pdf" (built from the allowlist). For the other messages, anything short and clear.
 - Unknown URLs / wrong methods: leave Spring's default.
 - Don't change the Tomcat installed on my machine. Tune the embedded one in tests if needed and put the server.xml settings (maxSwallowSize, maxPartCount etc.) in the README, I'll set them myself.
@@ -42,6 +45,8 @@ Spring Boot 4 is pretty new, so if something doesn't compile, check what's actua
 `.\gradlew clean check bootWar` is the full build. It has to produce build/libs/file-upload.war and the JaCoCo report, and fail under 80% line coverage.
 
 If clean complains that something in build/ is locked, run `.\gradlew --stop` and try again. Don't kill other processes.
+
+If Gradle can't download something because of a certificate error (Avast), add -Djavax.net.ssl.trustStoreType=Windows-ROOT to the gradlew command.
 
 ## Progress
 
