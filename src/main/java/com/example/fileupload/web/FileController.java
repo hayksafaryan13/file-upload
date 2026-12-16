@@ -13,13 +13,21 @@ import jakarta.servlet.http.Part;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -78,6 +86,41 @@ public class FileController {
             }
         }
         return results;
+    }
+
+    /** FR-03: all saved files, newest first. */
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    public List<FileSummary> list() {
+        return storage.list().stream().map(FileSummary::from).toList();
+    }
+
+    /** FR-04: the original bytes as an attachment. */
+    @GetMapping("/{id}")
+    public ResponseEntity<InputStreamResource> download(@PathVariable String id) {
+        FileMetadata metadata = storage.find(id).orElseThrow(ApiException::notFound);
+        MediaType contentType = MediaType.parseMediaType(metadata.contentType());
+        // Spring writes an ASCII fallback plus an RFC 5987 encoded filename*.
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(metadata.filename(), StandardCharsets.UTF_8)
+                .build();
+
+        // Open the bytes before any header is sent, so a missing file can still become a JSON 500.
+        Path path = storage.contentPath(id);
+        long size;
+        InputStream content;
+        try {
+            size = Files.size(path);
+            content = Files.newInputStream(path);
+        } catch (IOException e) {
+            log.error("Bytes of file {} cannot be read: {}", id, e.toString());
+            throw ApiException.internalError(e);
+        }
+
+        return ResponseEntity.ok()
+                .contentType(contentType)
+                .contentLength(size)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(new InputStreamResource(content));
     }
 
     /**
