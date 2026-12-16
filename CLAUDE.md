@@ -56,7 +56,7 @@ If Gradle can't download something because of a certificate error (Avast), add -
 - [x] 4. type detection + validation: empty, then size, then type (FR-06, FR-07, U-02, U-03)
 - [x] 5. storage + id generator (NFR-05/06/07, S-04, S-05, S-06)
 - [x] 6. POST /api/files (FR-01, FR-05, U-01, U-04, urls for S-08)
-- [ ] 7. POST /api/files/batch (FR-02, U-05, U-06, S-05)
+- [x] 7. POST /api/files/batch (FR-02, U-05, U-06, S-05)
 - [ ] 8. GET /api/files and GET /api/files/{id} (FR-03, FR-04, S-01, S-02, S-03, S-06)
 - [ ] 9. real HTTP tests: bad boundary, non-multipart, 3MB request limit, 10 x 2MiB, 11 files, aborted upload + retry (NFR-04, NFR-10, U-07, U-08)
 - [ ] 10. swagger docs + a test for /v3/api-docs (NFR-09)

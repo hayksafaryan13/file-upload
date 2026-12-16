@@ -1,8 +1,10 @@
 package com.example.fileupload.web;
 
+import com.example.fileupload.config.FilesProperties;
 import com.example.fileupload.error.ApiException;
 import com.example.fileupload.storage.FileMetadata;
 import com.example.fileupload.storage.FileStorage;
+import com.example.fileupload.storage.Filenames;
 import com.example.fileupload.validation.FileType;
 import com.example.fileupload.validation.FileValidator;
 import jakarta.servlet.ServletException;
@@ -11,6 +13,7 @@ import jakarta.servlet.http.Part;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import org.slf4j.Logger;
@@ -31,13 +34,16 @@ public class FileController {
     private static final Logger log = LoggerFactory.getLogger(FileController.class);
 
     static final String SINGLE_PART = "file";
+    static final String BATCH_PART = "files";
 
     private final FileValidator validator;
     private final FileStorage storage;
+    private final FilesProperties properties;
 
-    public FileController(FileValidator validator, FileStorage storage) {
+    public FileController(FileValidator validator, FileStorage storage, FilesProperties properties) {
         this.validator = validator;
         this.storage = storage;
+        this.properties = properties;
     }
 
     /** FR-01: upload exactly one {@code file} part. */
@@ -49,6 +55,29 @@ public class FileController {
         }
         FileResponse saved = save(files.getFirst(), request);
         return ResponseEntity.created(URI.create(saved.downloadUrl())).body(saved);
+    }
+
+    /**
+     * FR-02: upload 1 to max-batch-files {@code files} parts. Each file is validated and saved on its own,
+     * so one bad file does not stop the others. The request shape is checked before anything is written.
+     */
+    @PostMapping(path = "/batch", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public List<BatchItem> uploadBatch(MultipartHttpServletRequest request) {
+        List<MultipartFile> files = fileParts(request, BATCH_PART);
+        if (files.isEmpty() || files.size() > properties.maxBatchFiles()) {
+            throw ApiException.invalidRequest("Send between 1 and " + properties.maxBatchFiles() + " 'files' parts.");
+        }
+        List<BatchItem> results = new ArrayList<>();
+        for (MultipartFile file : files) {
+            String filename = Filenames.sanitize(file.getOriginalFilename());
+            try {
+                results.add(BatchItem.ok(filename, save(file, request)));
+            } catch (ApiException e) {
+                results.add(BatchItem.error(filename, e));
+            }
+        }
+        return results;
     }
 
     /**
