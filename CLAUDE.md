@@ -47,7 +47,7 @@ If clean complains that something in build/ is locked, run `.\gradlew --stop` an
 
 - [x] 1. gradle setup + application.properties (full clean build not checked yet)
 - [x] 2. FilesProperties + startup validation (NFR-03, NFR-08, S-07)
-- [ ] 3. errors: ErrorCode, ApiError, exception handler (error table on page 2, incl. the parser 413 and the generic 500)
+- [x] 3. errors: ErrorCode, ApiError, exception handler (error table on page 2, incl. the parser 413 and the generic 500)
 - [ ] 4. type detection + validation: empty, then size, then type (FR-06, FR-07, U-02, U-03)
 - [ ] 5. storage + id generator (NFR-05/06/07, S-04, S-05, S-06)
 - [ ] 6. POST /api/files (FR-01, FR-05, U-01, U-04, urls for S-08)
